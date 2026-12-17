@@ -620,13 +620,34 @@
                 });
 
                 return `
-                    <div class="flex flex-col items-start min-w-0">
+                    <div class="flex flex-col items-start min-w-0 w-full">
                         <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">${curr} 換算</span>
-                        <span class="text-sm font-bold text-slate-700 break-all">${symbol} ${formatted}</span>
+                        <span class="conv-value block w-full whitespace-nowrap overflow-hidden text-sm font-bold text-slate-700"><span class="text-slate-400 font-semibold mr-0.5" style="font-size:0.8em">${symbol}</span>${formatted}</span>
                     </div>
                 `;
             }).join('');
+            fitConversionValues();
         }
+
+        // 數字太長放不下時逐步縮小字體（最小 9px），保持一行顯示、不斷行
+        function fitConversionValues() {
+            conversionDisplay.querySelectorAll('.conv-value').forEach(el => {
+                let size = 14;
+                el.style.fontSize = size + 'px';
+                el.style.whiteSpace = 'nowrap';
+                el.style.wordBreak = '';
+                while (el.scrollWidth > el.clientWidth && size > 9) {
+                    size -= 0.5;
+                    el.style.fontSize = size + 'px';
+                }
+                // 極大的數字縮到最小還放不下：寧可換行，也不要把數字截掉
+                if (el.scrollWidth > el.clientWidth) {
+                    el.style.whiteSpace = 'normal';
+                    el.style.wordBreak = 'break-all';
+                }
+            });
+        }
+        window.addEventListener('resize', () => { if (currentAppMode === 'currency') fitConversionValues(); });
 
         // ================= 顯示 =================
         // 加上千分位：只處理整數部分，小數部分照使用者輸入保留（例如 1234.50 → 1,234.50）
