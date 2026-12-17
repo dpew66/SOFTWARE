@@ -101,6 +101,19 @@
         .cp-input:focus { border-color: #2563eb; background: #fff; box-shadow: 0 0 0 3px rgb(37 99 235 / 0.15); }
         .cp-input.invalid { border-color: #ef4444; }
 
+        /* 碼錶 */
+        .sw-bulk { padding: 10px 0; border-radius: 12px; font-size: 13px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+        .sw-btn { padding: 12px 0; border-radius: 14px; font-weight: 700; font-size: 15px; -webkit-tap-highlight-color: transparent; transition: transform 0.1s ease; }
+        .sw-btn:active, .sw-bulk:active { transform: scale(0.95); }
+        .sw-btn:disabled { opacity: 0.35; }
+        .sw-time { font-variant-numeric: tabular-nums; }
+        .sw-name {
+            font-size: 16px; font-weight: 700; color: #334155; background: transparent;
+            border: none; outline: none; padding: 2px 0; min-width: 0; flex: 1;
+            -webkit-user-select: text; user-select: text;
+        }
+        .sw-name:focus { border-bottom: 2px solid #2563eb; }
+
         /* 隱藏但仍保留渲染（display:none 的開關不會觸發觸覺回饋） */
         .haptic-switch {
             position: fixed;
@@ -130,6 +143,7 @@
                     <button onclick="switchMode('normal')" id="mode-normal" class="text-sm font-bold pb-1 mode-active transition-all">一般計算</button>
                     <button onclick="switchMode('currency')" id="mode-currency" class="text-sm font-bold pb-1 text-slate-400 transition-all">匯率換算</button>
                     <button onclick="switchMode('compound')" id="mode-compound" class="text-sm font-bold pb-1 text-slate-400 transition-all">複利計算</button>
+                    <button onclick="switchMode('stopwatch')" id="mode-stopwatch" class="text-sm font-bold pb-1 text-slate-400 transition-all">碼錶</button>
                 </div>
 
                 <div class="flex items-center space-x-2">
@@ -255,6 +269,18 @@
                     </div>
                 </div>
                 <p class="text-[10px] text-slate-400">以每月複利計算（年利率 ÷ 12），每月儲蓄於月底存入；未計稅費與通膨。</p>
+            </div>
+
+            <!-- 碼錶 (預設隱藏) -->
+            <div id="stopwatch-panel" class="hidden flex-1 flex flex-col space-y-3">
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="swStartAll()" class="sw-bulk bg-green-50 text-green-700">全部開始</button>
+                    <button onclick="swPauseAll()" class="sw-bulk bg-amber-50 text-amber-700">全部暫停</button>
+                    <button onclick="swResetAll()" class="sw-bulk bg-slate-100 text-slate-600">全部歸零</button>
+                </div>
+                <div id="sw-list" class="space-y-3"></div>
+                <button onclick="swAdd()" class="w-full py-4 rounded-2xl border-2 border-dashed border-slate-200 text-slate-500 font-bold text-sm">＋ 新增碼錶</button>
+                <p class="text-[10px] text-slate-400">關掉 App 碼錶也會繼續計時，重新打開會接著顯示。</p>
             </div>
         </div>
 
@@ -453,21 +479,25 @@
             currentAppMode = mode;
             const isCurrency = mode === 'currency';
             const isCompound = mode === 'compound';
+            const isStopwatch = mode === 'stopwatch';
+            const isTool = isCompound || isStopwatch;   // 不使用計算機螢幕與按鍵的模式
 
             setTabActive('mode-normal', mode === 'normal');
             setTabActive('mode-currency', isCurrency);
             setTabActive('mode-compound', isCompound);
+            setTabActive('mode-stopwatch', isStopwatch);
             currencyArea.classList.toggle('hidden', !isCurrency);
             baseSymbol.classList.toggle('hidden', !isCurrency);
             rateStatus.classList.toggle('hidden', !isCurrency);
             if (isCurrency) calcScreen.classList.replace('min-h-[160px]', 'min-h-[220px]');
             else calcScreen.classList.replace('min-h-[220px]', 'min-h-[160px]');
 
-            // 複利模式：隱藏計算機螢幕、按鍵與歷史紀錄
-            calcScreen.classList.toggle('hidden', isCompound);
-            document.getElementById('keypad').classList.toggle('hidden', isCompound);
-            document.getElementById('history-panel').classList.toggle('hidden', isCompound);
+            // 複利、碼錶模式：隱藏計算機螢幕、按鍵與歷史紀錄
+            calcScreen.classList.toggle('hidden', isTool);
+            document.getElementById('keypad').classList.toggle('hidden', isTool);
+            document.getElementById('history-panel').classList.toggle('hidden', isTool);
             document.getElementById('compound-panel').classList.toggle('hidden', !isCompound);
+            document.getElementById('stopwatch-panel').classList.toggle('hidden', !isStopwatch);
 
             if (isCurrency) {
                 updateConversions();
@@ -475,6 +505,7 @@
                 if (!usdRates || stale) fetchRates();
             }
             if (isCompound) updateCompound();
+            if (isStopwatch) { swRender(); swEnsureTicking(); }
         }
 
         // ================= 匯率 =================
@@ -900,6 +931,196 @@
             });
         })();
 
+        // ================= 碼錶 =================
+        // 每個碼錶記錄「已累積時間」與「開始時間」，用實際時鐘計算，
+        // 所以關掉 App、切到背景再回來，時間都不會跑掉
+        let stopwatches = [];
+        let swNextId = 1;
+        let swRaf = null;
+
+        function swNow(sw) {
+            return sw.elapsed + (sw.startedAt ? Date.now() - sw.startedAt : 0);
+        }
+
+        function swFormat(ms) {
+            const totalCs = Math.floor(ms / 10);
+            const cs = totalCs % 100;
+            const totalSec = Math.floor(totalCs / 100);
+            const sec = totalSec % 60;
+            const min = Math.floor(totalSec / 60) % 60;
+            const hr = Math.floor(totalSec / 3600);
+            const pad = n => String(n).padStart(2, '0');
+            return (hr > 0 ? hr + ':' + pad(min) : pad(min)) + ':' + pad(sec) + '.' + pad(cs);
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function swSave() {
+            saveJSON('calc-stopwatch', { list: stopwatches, nextId: swNextId });
+        }
+
+        function swFind(id) {
+            return stopwatches.find(sw => sw.id === id);
+        }
+
+        function swNewItem() {
+            const id = swNextId++;
+            return { id, name: '碼錶 ' + id, elapsed: 0, startedAt: null, laps: [] };
+        }
+
+        function swAdd() {
+            stopwatches.push(swNewItem());
+            swSave();
+            swRender();
+            const list = document.getElementById('sw-list');
+            list.lastElementChild && list.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function swRemove(id) {
+            const sw = swFind(id);
+            if (!sw) return;
+            if (swNow(sw) > 0 && !confirm(`確定刪除「${sw.name}」？`)) return;
+            stopwatches = stopwatches.filter(s => s.id !== id);
+            swSave();
+            swRender();
+        }
+
+        function swToggle(id) {
+            const sw = swFind(id);
+            if (!sw) return;
+            if (sw.startedAt) {
+                sw.elapsed += Date.now() - sw.startedAt;
+                sw.startedAt = null;
+            } else {
+                sw.startedAt = Date.now();
+            }
+            swSave();
+            swRender();
+            swEnsureTicking();
+        }
+
+        // 左邊按鈕：計時中 = 計圈；暫停中 = 歸零
+        function swLapOrReset(id) {
+            const sw = swFind(id);
+            if (!sw) return;
+            if (sw.startedAt) {
+                sw.laps.push(swNow(sw));
+            } else {
+                sw.elapsed = 0;
+                sw.laps = [];
+            }
+            swSave();
+            swRender();
+        }
+
+        function swStartAll() {
+            const now = Date.now();
+            stopwatches.forEach(sw => { if (!sw.startedAt) sw.startedAt = now; });
+            swSave(); swRender(); swEnsureTicking();
+        }
+
+        function swPauseAll() {
+            const now = Date.now();
+            stopwatches.forEach(sw => {
+                if (sw.startedAt) { sw.elapsed += now - sw.startedAt; sw.startedAt = null; }
+            });
+            swSave(); swRender();
+        }
+
+        function swResetAll() {
+            if (stopwatches.some(sw => swNow(sw) > 0) && !confirm('確定把所有碼錶歸零？')) return;
+            stopwatches.forEach(sw => { sw.elapsed = 0; sw.startedAt = null; sw.laps = []; });
+            swSave(); swRender();
+        }
+
+        function swRename(id, value) {
+            const sw = swFind(id);
+            if (!sw) return;
+            sw.name = value.slice(0, 30);
+            swSave();
+        }
+
+        function swLapRows(sw) {
+            if (sw.laps.length === 0) return '';
+            const rows = sw.laps.map((total, i) => ({ n: i + 1, split: total - (i > 0 ? sw.laps[i - 1] : 0), total })).reverse();
+            return `
+                <div class="mt-3 border-t border-slate-200 pt-2 max-h-36 overflow-y-auto no-scrollbar">
+                    ${rows.map(r => `
+                        <div class="flex justify-between text-xs py-1 sw-time">
+                            <span class="text-slate-400">第 ${r.n} 圈</span>
+                            <span class="text-slate-700 font-semibold">${swFormat(r.split)}</span>
+                            <span class="text-slate-400">${swFormat(r.total)}</span>
+                        </div>`).join('')}
+                </div>`;
+        }
+
+        function swRender() {
+            const list = document.getElementById('sw-list');
+            if (stopwatches.length === 0) {
+                list.innerHTML = '<div class="text-center text-slate-400 text-sm py-6">還沒有碼錶，按下方「新增碼錶」</div>';
+                return;
+            }
+            list.innerHTML = stopwatches.map(sw => {
+                const running = !!sw.startedAt;
+                const ms = swNow(sw);
+                const leftLabel = running ? '計圈' : '歸零';
+                const leftDisabled = !running && ms === 0;
+                const rightLabel = running ? '暫停' : (ms > 0 ? '繼續' : '開始');
+                const rightClass = running ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700';
+                return `
+                    <div class="rounded-2xl p-4 border ${running ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200 bg-slate-50'}">
+                        <div class="flex items-center space-x-2">
+                            ${running ? '<span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0"></span>' : ''}
+                            <input class="sw-name" value="${escapeHTML(sw.name)}" maxlength="30" aria-label="碼錶名稱"
+                                   oninput="swRename(${sw.id}, this.value)">
+                            <button onclick="swRemove(${sw.id})" class="text-slate-400 text-lg leading-none px-2" aria-label="刪除碼錶">×</button>
+                        </div>
+                        <div id="sw-time-${sw.id}" class="sw-time text-4xl font-semibold text-slate-800 text-center my-3">${swFormat(ms)}</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="swLapOrReset(${sw.id})" class="sw-btn bg-white border border-slate-200 text-slate-600" ${leftDisabled ? 'disabled' : ''}>${leftLabel}</button>
+                            <button onclick="swToggle(${sw.id})" class="sw-btn ${rightClass}">${rightLabel}</button>
+                        </div>
+                        ${swLapRows(sw)}
+                    </div>`;
+            }).join('');
+        }
+
+        // 只在碼錶頁籤開著、且有碼錶在跑時更新畫面
+        function swTick() {
+            swRaf = null;
+            if (currentAppMode !== 'stopwatch') return;
+            const running = stopwatches.filter(sw => sw.startedAt);
+            if (running.length === 0) return;
+            running.forEach(sw => {
+                const el = document.getElementById('sw-time-' + sw.id);
+                if (el) el.textContent = swFormat(swNow(sw));
+            });
+            swRaf = requestAnimationFrame(swTick);
+        }
+
+        function swEnsureTicking() {
+            if (!swRaf) swRaf = requestAnimationFrame(swTick);
+        }
+
+        (function initStopwatch() {
+            const saved = loadJSON('calc-stopwatch');
+            if (saved && Array.isArray(saved.list)) {
+                stopwatches = saved.list.filter(sw => sw && typeof sw.id === 'number').map(sw => ({
+                    id: sw.id,
+                    name: String(sw.name || ''),
+                    elapsed: Number(sw.elapsed) || 0,
+                    startedAt: sw.startedAt ? Number(sw.startedAt) : null,
+                    laps: Array.isArray(sw.laps) ? sw.laps.map(Number) : []
+                }));
+                swNextId = Math.max(Number(saved.nextId) || 1, ...stopwatches.map(sw => sw.id + 1));
+            } else {
+                // 預設三個碼錶
+                stopwatches = [swNewItem(), swNewItem(), swNewItem()];
+            }
+        })();
+
         // ================= 實體鍵盤 =================
         const KEY_ACTIONS = {
             '.': () => appendNumber('.'),
@@ -919,7 +1140,7 @@
 
         document.addEventListener('keydown', (e) => {
             if (e.ctrlKey || e.metaKey || e.altKey) return;
-            if (currentAppMode === 'compound' || e.target.closest('input, select, textarea')) return;
+            if (currentAppMode === 'compound' || currentAppMode === 'stopwatch' || e.target.closest('input, select, textarea')) return;
             const action = /^[0-9]$/.test(e.key) ? () => appendNumber(e.key) : KEY_ACTIONS[e.key];
             if (!action) return;
             // 阻止預設行為：避免 Enter 同時「點擊」到目前有焦點的按鈕、Firefox 按 / 開啟搜尋
