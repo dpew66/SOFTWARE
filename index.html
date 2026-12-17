@@ -139,18 +139,14 @@
         <div class="flex-1 p-6 flex flex-col justify-between">
             <div class="flex justify-between items-center mb-4">
                 <!-- 模式切換頁籤 -->
-                <div class="flex space-x-4">
-                    <button onclick="switchMode('normal')" id="mode-normal" class="text-sm font-bold pb-1 mode-active transition-all">一般計算</button>
-                    <button onclick="switchMode('currency')" id="mode-currency" class="text-sm font-bold pb-1 text-slate-400 transition-all">匯率換算</button>
-                    <button onclick="switchMode('compound')" id="mode-compound" class="text-sm font-bold pb-1 text-slate-400 transition-all">複利計算</button>
-                    <button onclick="switchMode('stopwatch')" id="mode-stopwatch" class="text-sm font-bold pb-1 text-slate-400 transition-all">碼錶</button>
+                <div class="flex space-x-3 min-[380px]:space-x-4">
+                    <button onclick="switchMode('normal')" id="mode-normal" class="text-sm font-bold pb-1 whitespace-nowrap mode-active transition-all">一般計算</button>
+                    <button onclick="switchMode('currency')" id="mode-currency" class="text-sm font-bold pb-1 whitespace-nowrap text-slate-400 transition-all">匯率換算</button>
+                    <button onclick="switchMode('compound')" id="mode-compound" class="text-sm font-bold pb-1 whitespace-nowrap text-slate-400 transition-all">複利計算</button>
+                    <button onclick="switchMode('stopwatch')" id="mode-stopwatch" class="text-sm font-bold pb-1 whitespace-nowrap text-slate-400 transition-all">碼錶</button>
                 </div>
 
-                <div class="flex items-center space-x-2">
-                    <!-- 匯率狀態 (僅在匯率模式顯示，點擊可重新整理) -->
-                    <button id="rate-status" onclick="fetchRates()" class="hidden text-[10px] bg-blue-50 text-blue-500 px-2 py-1 rounded-full font-medium">
-                        正在獲取匯率...
-                    </button>
+                <div class="flex items-center space-x-1 shrink-0">
                     <!-- 回饋開關 -->
                     <button id="toggle-sound" onclick="toggleSetting('sound')" class="setting-toggle text-base leading-none p-1" aria-label="按鍵音效" title="按鍵音效">🔊</button>
                     <button id="toggle-vibrate" onclick="toggleSetting('vibrate')" class="setting-toggle text-base leading-none p-1" aria-label="震動回饋" title="震動回饋">📳</button>
@@ -168,18 +164,25 @@
 
                 <!-- 匯率擴展區 (預設隱藏) -->
                 <div id="currency-area" class="hidden mt-6 pt-4 border-t border-slate-200/60 flex flex-col space-y-4 mode-transition">
+                    <!-- 匯率狀態 (點擊可重新整理) -->
+                    <div class="flex justify-end">
+                        <button id="rate-status" onclick="fetchRates()" class="hidden text-[10px] bg-blue-50 text-blue-500 px-2 py-1 rounded-full font-medium">
+                            正在獲取匯率...
+                        </button>
+                    </div>
                     <!-- 基準幣別選擇器 -->
-                    <div class="flex items-center space-x-2">
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">基準幣別:</span>
+                    <div class="flex items-center flex-wrap gap-2">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-tighter whitespace-nowrap">基準幣別:</span>
                         <div class="flex bg-slate-200/50 p-1 rounded-lg">
                             <button onclick="changeBaseCurrency('TWD')" id="btn-twd" class="currency-base-active px-3 py-1 rounded-md text-[10px] font-bold transition-all">TWD</button>
                             <button onclick="changeBaseCurrency('USD')" id="btn-usd" class="px-3 py-1 rounded-md text-[10px] font-bold text-slate-500 hover:text-slate-700 transition-all">USD</button>
                             <button onclick="changeBaseCurrency('JPY')" id="btn-jpy" class="px-3 py-1 rounded-md text-[10px] font-bold text-slate-500 hover:text-slate-700 transition-all">JPY</button>
+                            <button onclick="changeBaseCurrency('KRW')" id="btn-krw" class="px-3 py-1 rounded-md text-[10px] font-bold text-slate-500 hover:text-slate-700 transition-all">KRW</button>
                         </div>
                     </div>
 
                     <!-- 換算結果 -->
-                    <div id="conversion-display" class="flex items-center space-x-6 overflow-x-auto no-scrollbar">
+                    <div id="conversion-display" class="grid grid-cols-3 gap-3">
                         <!-- 動態生成 -->
                     </div>
                 </div>
@@ -514,7 +517,9 @@
         }
 
         // ================= 匯率 =================
-        const CURRENCIES = ['TWD', 'USD', 'JPY'];
+        const CURRENCIES = ['TWD', 'USD', 'JPY', 'KRW'];
+        const CURRENCY_SYMBOLS = { TWD: 'NT$', USD: '$', JPY: '¥', KRW: '₩' };
+        const NO_DECIMAL_CURRENCIES = ['JPY', 'KRW'];   // 日圓、韓元不顯示小數
         let baseCurrency = 'TWD';
         // 一律抓「以 USD 為基準」的匯率，其他幣別用交叉匯率計算，
         // 切換基準幣別時不必重抓，也不會用到錯的舊匯率
@@ -524,7 +529,8 @@
         let ratesLoading = false;
 
         const cachedRates = loadJSON('calc-rates');
-        if (cachedRates && cachedRates.rates) {
+        // 舊版快取可能沒有新加入的幣別（例如韓元），缺了就當作沒有快取、重新抓取
+        if (cachedRates && cachedRates.rates && CURRENCIES.every(c => cachedRates.rates[c])) {
             usdRates = cachedRates.rates;
             ratesUpdatedAt = cachedRates.updatedAt || 0;
             ratesFetchedAt = cachedRates.fetchedAt || 0;
@@ -597,28 +603,27 @@
 
             if (isNaN(val) || val === 0 || !usdRates) {
                 conversionDisplay.innerHTML = targets.map(curr => `
-                    <div class="flex flex-col items-start min-w-[80px]">
+                    <div class="flex flex-col items-start min-w-0">
                         <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">${curr}</span>
                         <span class="text-sm font-semibold text-slate-400">---</span>
                     </div>
-                `).join('<div class="w-px h-6 bg-slate-200 shrink-0"></div>');
+                `).join('');
                 return;
             }
 
-            conversionDisplay.innerHTML = targets.map((curr, idx) => {
+            conversionDisplay.innerHTML = targets.map(curr => {
                 const convertedVal = val * getRate(baseCurrency, curr);
-                const symbol = curr === 'JPY' ? '¥' : (curr === 'USD' ? '$' : 'NT$');
+                const symbol = CURRENCY_SYMBOLS[curr];
                 const formatted = convertedVal.toLocaleString(undefined, {
-                    minimumFractionDigits: curr === 'JPY' ? 0 : 2,
-                    maximumFractionDigits: curr === 'JPY' ? 0 : 2
+                    minimumFractionDigits: NO_DECIMAL_CURRENCIES.includes(curr) ? 0 : 2,
+                    maximumFractionDigits: NO_DECIMAL_CURRENCIES.includes(curr) ? 0 : 2
                 });
 
                 return `
-                    <div class="flex flex-col items-start min-w-[100px]">
+                    <div class="flex flex-col items-start min-w-0">
                         <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">${curr} 換算</span>
-                        <span class="text-sm font-bold text-slate-700">${symbol} ${formatted}</span>
+                        <span class="text-sm font-bold text-slate-700 break-all">${symbol} ${formatted}</span>
                     </div>
-                    ${idx < targets.length - 1 ? '<div class="w-px h-6 bg-slate-200 shrink-0"></div>' : ''}
                 `;
             }).join('');
         }
