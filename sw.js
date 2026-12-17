@@ -1,12 +1,14 @@
 // 計算機 Service Worker：讓 App 可以離線開啟
-const CACHE = 'calc-v10';
+const CACHE = 'calc-v11';
 const PRECACHE = [
     './',
     './index.html',
     './manifest.json',
-    './icon-192.png',
-    './icon-512.png',
-    './apple-touch-icon.png'
+    './icon.svg',
+    './icon-v2-192.png',
+    './icon-v2-512.png',
+    './icon-v2-maskable-512.png',
+    './apple-touch-icon-v2.png'
 ];
 
 self.addEventListener('install', (event) => {
