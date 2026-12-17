@@ -105,7 +105,7 @@
         .sw-bulk { padding: 10px 0; border-radius: 12px; font-size: 13px; font-weight: 700; -webkit-tap-highlight-color: transparent; }
         .sw-btn { padding: 12px 0; border-radius: 14px; font-weight: 700; font-size: 15px; -webkit-tap-highlight-color: transparent; transition: transform 0.1s ease; }
         .sw-btn:active, .sw-bulk:active { transform: scale(0.95); }
-        .sw-btn:disabled { opacity: 0.35; }
+        .sw-disabled { opacity: 0.35; pointer-events: none; }
         .sw-time { font-variant-numeric: tabular-nums; }
         .sw-name {
             font-size: 16px; font-weight: 700; color: #334155; background: transparent;
@@ -274,12 +274,12 @@
             <!-- 碼錶 (預設隱藏) -->
             <div id="stopwatch-panel" class="hidden flex-1 flex flex-col space-y-3">
                 <div class="grid grid-cols-3 gap-2">
-                    <button onclick="swStartAll()" class="sw-bulk bg-green-50 text-green-700">全部開始</button>
-                    <button onclick="swPauseAll()" class="sw-bulk bg-amber-50 text-amber-700">全部暫停</button>
-                    <button onclick="swResetAll()" class="sw-bulk bg-slate-100 text-slate-600">全部歸零</button>
+                    <label for="haptic-switch" role="button" onclick="swStartAll()" class="haptic-key block text-center cursor-pointer sw-bulk bg-green-50 text-green-700">全部開始</label>
+                    <label for="haptic-switch" role="button" onclick="swPauseAll()" class="haptic-key block text-center cursor-pointer sw-bulk bg-amber-50 text-amber-700">全部暫停</label>
+                    <label for="haptic-switch" role="button" onclick="swResetAll()" class="haptic-key block text-center cursor-pointer sw-bulk bg-slate-100 text-slate-600">全部歸零</label>
                 </div>
                 <div id="sw-list" class="space-y-3"></div>
-                <button onclick="swAdd()" class="w-full py-4 rounded-2xl border-2 border-dashed border-slate-200 text-slate-500 font-bold text-sm">＋ 新增碼錶</button>
+                <label for="haptic-switch" role="button" onclick="swAdd()" class="haptic-key block text-center cursor-pointer w-full py-4 rounded-2xl border-2 border-dashed border-slate-200 text-slate-500 font-bold text-sm">＋ 新增碼錶</label>
                 <p class="text-[10px] text-slate-400">關掉 App 碼錶也會繼續計時，重新打開會接著顯示。</p>
             </div>
         </div>
@@ -320,7 +320,7 @@
             vibrateBtn.setAttribute('aria-pressed', settings.vibrate);
             // 關閉震動時，按鍵與開關解除綁定，就不會再有觸覺回饋
             const bindSwitch = settings.vibrate && !supportsVibrate;
-            document.querySelectorAll('.calc-button').forEach(el => {
+            document.querySelectorAll('.calc-button, .haptic-key:not(.sw-disabled)').forEach(el => {
                 if (bindSwitch) el.setAttribute('for', 'haptic-switch');
                 else el.removeAttribute('for');
             });
@@ -397,6 +397,11 @@
 
         let lastHapticAt = 0;
 
+        // 動態產生的按鍵用：iPhone 且震動開啟時，綁定隱藏開關
+        function hapticAttr() {
+            return settings.vibrate && !supportsVibrate ? 'for="haptic-switch"' : '';
+        }
+
         function vibrate(strong) {
             if (!settings.vibrate) return;
             if (supportsVibrate) {
@@ -423,7 +428,7 @@
         }
 
         function isFeedbackTarget(e) {
-            const target = e.target.closest && e.target.closest('button, .calc-button, .history-item, .cp-field');
+            const target = e.target.closest && e.target.closest('button, .calc-button, .haptic-key, .history-item, .cp-field');
             return target && !target.classList.contains('setting-toggle');
         }
 
@@ -437,7 +442,7 @@
         // iPhone 的觸覺回饋必須在 click（真正的使用者手勢）裡觸發
         document.addEventListener('click', (e) => {
             // 計算機按鍵本身已綁定開關，iOS 會直接產生觸覺回饋，不必再模擬點擊
-            if (!supportsVibrate && e.isTrusted && isFeedbackTarget(e) && !e.target.closest('.calc-button')) vibrate();
+            if (!supportsVibrate && e.isTrusted && isFeedbackTarget(e) && !e.target.closest('.calc-button, .haptic-key')) vibrate();
         });
 
         // ================= 計算機狀態 =================
@@ -938,6 +943,12 @@
         let swNextId = 1;
         let swRaf = null;
 
+        // 卡片按鈕按下後會重畫卡片；若立刻重畫，按鈕在 iPhone 切換開關前就被移除，
+        // 觸覺回饋會消失。所以等這次點擊處理完再執行。
+        function swAfterTap(fn) {
+            setTimeout(fn, 0);
+        }
+
         function swNow(sw) {
             return sw.elapsed + (sw.startedAt ? Date.now() - sw.startedAt : 0);
         }
@@ -1075,12 +1086,12 @@
                             ${running ? '<span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0"></span>' : ''}
                             <input class="sw-name" value="${escapeHTML(sw.name)}" maxlength="30" aria-label="碼錶名稱"
                                    oninput="swRename(${sw.id}, this.value)">
-                            <button onclick="swRemove(${sw.id})" class="text-slate-400 text-lg leading-none px-2" aria-label="刪除碼錶">×</button>
+                            <label ${hapticAttr()} role="button" onclick="swAfterTap(() => swRemove(${sw.id}))" class="haptic-key block cursor-pointer text-slate-400 text-lg leading-none px-2" aria-label="刪除碼錶">×</label>
                         </div>
                         <div id="sw-time-${sw.id}" class="sw-time text-4xl font-semibold text-slate-800 text-center my-3">${swFormat(ms)}</div>
                         <div class="grid grid-cols-2 gap-2">
-                            <button onclick="swLapOrReset(${sw.id})" class="sw-btn bg-white border border-slate-200 text-slate-600" ${leftDisabled ? 'disabled' : ''}>${leftLabel}</button>
-                            <button onclick="swToggle(${sw.id})" class="sw-btn ${rightClass}">${rightLabel}</button>
+                            <label ${leftDisabled ? 'aria-disabled="true"' : hapticAttr()} role="button" onclick="swAfterTap(() => swLapOrReset(${sw.id}))" class="haptic-key sw-btn block text-center cursor-pointer bg-white border border-slate-200 text-slate-600 ${leftDisabled ? 'sw-disabled' : ''}">${leftLabel}</label>
+                            <label ${hapticAttr()} role="button" onclick="swAfterTap(() => swToggle(${sw.id}))" class="haptic-key sw-btn block text-center cursor-pointer ${rightClass}">${rightLabel}</label>
                         </div>
                         ${swLapRows(sw)}
                     </div>`;

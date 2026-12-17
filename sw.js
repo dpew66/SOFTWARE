@@ -1,5 +1,5 @@
 // 計算機 Service Worker：讓 App 可以離線開啟
-const CACHE = 'calc-v6';
+const CACHE = 'calc-v7';
 const PRECACHE = [
     './',
     './index.html',
