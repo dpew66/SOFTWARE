@@ -1,5 +1,5 @@
 // 計算機 Service Worker：讓 App 可以離線開啟
-const CACHE = 'calc-v8';
+const CACHE = 'calc-v9';
 const PRECACHE = [
     './',
     './index.html',
@@ -30,10 +30,11 @@ self.addEventListener('fetch', (event) => {
     // 匯率 API 不快取（頁面自己會把匯率存在 localStorage）
     if (url.hostname === 'open.er-api.com') return;
 
-    // 頁面本身：網路優先，離線時用快取
+    // 頁面本身：網路優先，離線時用快取。
+    // cache: 'no-cache' = 每次都向伺服器確認有沒有新版（沒變就很快），不會拿到 10 分鐘內的舊頁面
     if (req.mode === 'navigate') {
         event.respondWith(
-            fetch(req)
+            fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
                 .then((res) => {
                     const copy = res.clone();
                     caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
