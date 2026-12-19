@@ -138,9 +138,9 @@
 
         <!-- 左側：計算機主體 -->
         <div class="flex-1 p-6 flex flex-col justify-between">
-            <div class="flex justify-between items-center mb-4">
+            <div class="flex justify-between items-center mb-4 gap-2">
                 <!-- 模式切換頁籤 -->
-                <div class="flex space-x-3 min-[380px]:space-x-4">
+                <div id="mode-tabs" class="flex space-x-3 min-[380px]:space-x-4 min-w-0 overflow-x-auto no-scrollbar">
                     <button onclick="switchMode('normal')" id="mode-normal" class="text-sm font-bold pb-1 whitespace-nowrap mode-active transition-all">一般計算</button>
                     <button onclick="switchMode('currency')" id="mode-currency" class="text-sm font-bold pb-1 whitespace-nowrap text-slate-400 transition-all">匯率換算</button>
                     <button onclick="switchMode('compound')" id="mode-compound" class="text-sm font-bold pb-1 whitespace-nowrap text-slate-400 transition-all">複利計算</button>
@@ -155,7 +155,7 @@
             </div>
 
             <!-- 顯示螢幕 -->
-            <div id="calc-screen" class="bg-slate-50 rounded-2xl p-6 mb-4 text-right flex flex-col justify-end border border-slate-100 shadow-inner flex-grow md:flex-grow-0 min-h-[160px] transition-all duration-300">
+            <div id="calc-screen" class="bg-slate-50 rounded-2xl p-4 min-[380px]:p-6 mb-4 text-right flex flex-col justify-end border border-slate-100 shadow-inner flex-grow md:flex-grow-0 min-h-[160px] transition-all duration-300">
                 <div id="display-formula" class="text-slate-400 text-sm md:text-base font-medium mb-1 break-all h-6 overflow-hidden"></div>
 
                 <div class="flex items-baseline justify-end space-x-2 overflow-hidden">
@@ -174,11 +174,11 @@
                     <!-- 基準幣別選擇器 -->
                     <div class="flex items-center flex-wrap gap-2">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-tighter whitespace-nowrap">基準幣別:</span>
-                        <div class="flex bg-slate-200/50 p-1 rounded-lg">
-                            <button onclick="changeBaseCurrency('TWD')" id="btn-twd" class="currency-base-active px-3 py-1 rounded-md text-[10px] font-bold transition-all">TWD</button>
-                            <button onclick="changeBaseCurrency('USD')" id="btn-usd" class="px-3 py-1 rounded-md text-[10px] font-bold text-slate-500 hover:text-slate-700 transition-all">USD</button>
-                            <button onclick="changeBaseCurrency('JPY')" id="btn-jpy" class="px-3 py-1 rounded-md text-[10px] font-bold text-slate-500 hover:text-slate-700 transition-all">JPY</button>
-                            <button onclick="changeBaseCurrency('KRW')" id="btn-krw" class="px-3 py-1 rounded-md text-[10px] font-bold text-slate-500 hover:text-slate-700 transition-all">KRW</button>
+                        <div class="grid grid-cols-4 bg-slate-200/50 p-1 rounded-lg">
+                            <button onclick="changeBaseCurrency('TWD')" id="btn-twd" class="text-center currency-base-active px-2 py-1 rounded-md text-[10px] font-bold whitespace-nowrap transition-all">TWD</button>
+                            <button onclick="changeBaseCurrency('USD')" id="btn-usd" class="text-center px-2 py-1 rounded-md text-[10px] font-bold whitespace-nowrap text-slate-500 hover:text-slate-700 transition-all">USD</button>
+                            <button onclick="changeBaseCurrency('JPY')" id="btn-jpy" class="text-center px-2 py-1 rounded-md text-[10px] font-bold whitespace-nowrap text-slate-500 hover:text-slate-700 transition-all">JPY</button>
+                            <button onclick="changeBaseCurrency('KRW')" id="btn-krw" class="text-center px-2 py-1 rounded-md text-[10px] font-bold whitespace-nowrap text-slate-500 hover:text-slate-700 transition-all">KRW</button>
                         </div>
                     </div>
 
@@ -244,14 +244,14 @@
                 <!-- 結果 -->
                 <div class="bg-blue-600 text-white rounded-2xl p-5 shadow-lg shadow-blue-200">
                     <div class="text-xs font-medium text-blue-100" id="cp-final-label">最終資產</div>
-                    <div class="text-3xl font-semibold mt-1 break-all" id="cp-final">—</div>
+                    <div class="text-3xl font-semibold mt-1 overflow-hidden" id="cp-final">—</div>
                     <div class="mt-4 h-2 rounded-full bg-blue-400/50 overflow-hidden flex">
                         <div id="cp-bar-invested" class="h-full bg-white" style="width:0%"></div>
                         <div id="cp-bar-interest" class="h-full bg-amber-300" style="width:0%"></div>
                     </div>
-                    <div class="grid grid-cols-3 gap-2 mt-3 text-xs">
-                        <div><div class="text-blue-100 flex items-center"><span class="inline-block w-2 h-2 rounded-full bg-white mr-1"></span>總投入本金</div><div class="font-semibold text-sm mt-0.5 break-all" id="cp-invested">—</div></div>
-                        <div><div class="text-blue-100 flex items-center"><span class="inline-block w-2 h-2 rounded-full bg-amber-300 mr-1"></span>累積利息</div><div class="font-semibold text-sm mt-0.5 break-all" id="cp-interest">—</div></div>
+                    <div class="grid grid-cols-3 gap-2 mt-3 text-xs [&>div]:min-w-0">
+                        <div><div class="text-blue-100 flex items-center"><span class="inline-block w-2 h-2 rounded-full bg-white mr-1"></span>總投入本金</div><div class="font-semibold text-sm mt-0.5 overflow-hidden" id="cp-invested">—</div></div>
+                        <div><div class="text-blue-100 flex items-center"><span class="inline-block w-2 h-2 rounded-full bg-amber-300 mr-1"></span>累積利息</div><div class="font-semibold text-sm mt-0.5 overflow-hidden" id="cp-interest">—</div></div>
                         <div><div class="text-blue-100">資產倍數</div><div class="font-semibold text-sm mt-0.5" id="cp-multiple">—</div></div>
                     </div>
                 </div>
@@ -262,10 +262,10 @@
                         <table class="w-full text-xs">
                             <thead class="bg-slate-50 text-slate-500 sticky top-0">
                                 <tr>
-                                    <th class="text-left font-semibold px-3 py-2">年份</th>
-                                    <th class="text-right font-semibold px-3 py-2">累計投入</th>
-                                    <th class="text-right font-semibold px-3 py-2">累積利息</th>
-                                    <th class="text-right font-semibold px-3 py-2">年底資產</th>
+                                    <th class="text-left font-semibold px-2 py-2 whitespace-nowrap">年份</th>
+                                    <th class="text-right font-semibold px-2 py-2 whitespace-nowrap">累計投入</th>
+                                    <th class="text-right font-semibold px-2 py-2 whitespace-nowrap">累積利息</th>
+                                    <th class="text-right font-semibold px-2 py-2 whitespace-nowrap">年底資產</th>
                                 </tr>
                             </thead>
                             <tbody id="cp-table" class="text-slate-700"></tbody>
@@ -481,6 +481,7 @@
             const el = document.getElementById(id);
             el.classList.toggle('mode-active', active);
             el.classList.toggle('text-slate-400', !active);
+            if (active) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
 
         function switchMode(mode) {
@@ -632,23 +633,30 @@
 
         // 數字太長放不下時逐步縮小字體（最小 9px），保持一行顯示、不斷行
         function fitConversionValues() {
-            conversionDisplay.querySelectorAll('.conv-value').forEach(el => {
-                let size = 14;
-                el.style.fontSize = size + 'px';
-                el.style.whiteSpace = 'nowrap';
-                el.style.wordBreak = '';
-                while (el.scrollWidth > el.clientWidth && size > 9) {
-                    size -= 0.5;
-                    el.style.fontSize = size + 'px';
-                }
-                // 極大的數字縮到最小還放不下：寧可換行，也不要把數字截掉
-                if (el.scrollWidth > el.clientWidth) {
-                    el.style.whiteSpace = 'normal';
-                    el.style.wordBreak = 'break-all';
-                }
-            });
+            conversionDisplay.querySelectorAll('.conv-value').forEach(el => fitToWidth(el));
         }
-        window.addEventListener('resize', () => { if (currentAppMode === 'currency') fitConversionValues(); });
+
+        // 數字放不下時逐步縮小字體（最小到原本的 60%），保持一行；
+        // 縮到最小還放不下才換行，不會把數字截掉
+        function fitToWidth(el) {
+            el.style.fontSize = '';
+            el.style.whiteSpace = 'nowrap';
+            el.style.wordBreak = '';
+            const base = parseFloat(getComputedStyle(el).fontSize);
+            let size = base;
+            while (el.scrollWidth > el.clientWidth && size > base * 0.6) {
+                size -= 0.5;
+                el.style.fontSize = size + 'px';
+            }
+            if (el.scrollWidth > el.clientWidth) {
+                el.style.whiteSpace = 'normal';
+                el.style.wordBreak = 'break-all';
+            }
+        }
+        window.addEventListener('resize', () => {
+            if (currentAppMode === 'currency') fitConversionValues();
+            if (currentAppMode === 'compound') updateCompound();
+        });
 
         // ================= 顯示 =================
         // 加上千分位：只處理整數部分，小數部分照使用者輸入保留（例如 1234.50 → 1,234.50）
@@ -939,6 +947,7 @@
             document.getElementById('cp-invested').textContent = formatMoney(invested);
             document.getElementById('cp-interest').textContent = formatMoney(interest);
             document.getElementById('cp-multiple').textContent = invested > 0 ? (balance / invested).toFixed(2) + ' 倍' : '—';
+            ['cp-final', 'cp-invested', 'cp-interest'].forEach(id => fitToWidth(document.getElementById(id)));
 
             const total = Math.max(balance, invested, 1);
             document.getElementById('cp-bar-invested').style.width = Math.max(0, Math.min(100, invested / total * 100)) + '%';
@@ -946,10 +955,10 @@
 
             table.innerHTML = rows.map(row => `
                 <tr class="border-t border-slate-100">
-                    <td class="px-3 py-2 text-left text-slate-500">${row.year}</td>
-                    <td class="px-3 py-2 text-right">${formatMoney(row.invested)}</td>
-                    <td class="px-3 py-2 text-right text-amber-600">${formatMoney(row.interest)}</td>
-                    <td class="px-3 py-2 text-right font-semibold">${formatMoney(row.balance)}</td>
+                    <td class="px-2 py-2 whitespace-nowrap text-left text-slate-500">${row.year}</td>
+                    <td class="px-2 py-2 whitespace-nowrap text-right">${formatMoney(row.invested)}</td>
+                    <td class="px-2 py-2 whitespace-nowrap text-right text-amber-600">${formatMoney(row.interest)}</td>
+                    <td class="px-2 py-2 whitespace-nowrap text-right font-semibold">${formatMoney(row.balance)}</td>
                 </tr>
             `).join('');
         }
